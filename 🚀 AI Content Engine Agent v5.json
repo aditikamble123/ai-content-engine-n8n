@@ -1,0 +1,413 @@
+{
+  "name": "🚀 AI Content Engine Agent v5",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "AI Content Engine",
+        "formDescription": "Turn 1 idea into 10+ ready-to-post content assets",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Content Idea",
+              "fieldType": "textarea",
+              "placeholder": "e.g. '5 ways AI is changing marketing in 2025'",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Your Brand Voice",
+              "fieldType": "select",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Target Audience",
+              "placeholder": "e.g. 'SaaS founders, 30-45, growth-focused'",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Platforms to Post On",
+              "fieldType": "select",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Approver Email",
+              "fieldType": "email",
+              "placeholder": "your@email.com",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a9149cf2-ddb3-48bb-8d6b-33856d030c52",
+      "name": "📝 Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -4128,
+        992
+      ],
+      "webhookId": "75befbe5-23d0-44bf-a5bc-b040080cc143"
+    },
+    {
+      "parameters": {
+        "jsCode": "const idea = $input.first().json['Content Idea'];\nconst voice = $input.first().json['Your Brand Voice'];\nconst audience = $input.first().json['Target Audience'];\nconst platforms = $input.first().json['Platforms to Post On'];\nconst approverEmail = $input.first().json['Approver Email'];\nreturn [{ json: { idea, voice, audience, platforms, approverEmail, timestamp: new Date().toISOString(), runId: 'run_' + Date.now() } }];"
+      },
+      "id": "3dc548fe-78e0-44ce-95d3-110a96791053",
+      "name": "⚙️ Parse & Prepare Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3888,
+        992
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_OPENROUTER_KEY_HERE"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"anthropic/claude-haiku-4-5\",\n  \"max_tokens\": 2000,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a content strategist. Return ONLY raw valid JSON, no markdown, no backticks.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Create a content package.\\nIDEA: {{ $('⚙️ Parse & Prepare Input').first().json.idea }}\\nVOICE: {{ $('⚙️ Parse & Prepare Input').first().json.voice }}\\nAUDIENCE: {{ $('⚙️ Parse & Prepare Input').first().json.audience }}\\n\\nReturn this exact JSON:\\n{\\\"hook\\\":\\\"string\\\",\\\"twitter_thread\\\":[\\\"t1\\\",\\\"t2\\\",\\\"t3\\\",\\\"t4\\\",\\\"t5\\\"],\\\"linkedin_post\\\":\\\"string\\\",\\\"instagram_caption\\\":\\\"string\\\",\\\"tiktok_script\\\":\\\"string\\\",\\\"threads_post\\\":\\\"string\\\",\\\"email_subject\\\":\\\"string\\\",\\\"email_body\\\":\\\"string\\\",\\\"image_prompt\\\":\\\"string\\\",\\\"content_pillars\\\":[\\\"p1\\\",\\\"p2\\\",\\\"p3\\\"],\\\"cta\\\":\\\"string\\\"}\"\n    }\n  ]\n}",
+        "options": {
+          "response": {
+            "response": {}
+          }
+        }
+      },
+      "id": "1ef38964-1ca9-4eaa-a559-2e8e5b08f06a",
+      "name": "🤖 OpenRouter – Claude Haiku",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -3648,
+        992
+      ],
+      "notes": "⚠️ CREDENTIAL SETUP:\n1. openrouter.ai/keys → Create Key → copy it\n2. n8n left sidebar → Credentials → Add → Header Auth\n3. Name: OpenRouter API\n4. Header Name: Authorization\n5. Header Value: Bearer sk-or-v1-YOURKEY\n\nCost: ~$0.001 per run (Claude Haiku)"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst raw = response?.choices?.[0]?.message?.content || '{}';\nlet content;\ntry {\n  const cleaned = raw.replace(/```json/gi,'').replace(/```/g,'').trim();\n  const match = cleaned.match(/\\{[\\s\\S]*\\}/);\n  content = JSON.parse(match ? match[0] : cleaned);\n} catch(e) {\n  content = { hook:'Parse error',twitter_thread:['t1','t2','t3','t4','t5'],linkedin_post:'',instagram_caption:'',tiktok_script:'',threads_post:'',email_subject:'',email_body:'',image_prompt:'professional business flat design illustration',content_pillars:['p1','p2','p3'],cta:'Learn more' };\n}\nconst meta = $('⚙️ Parse & Prepare Input').first().json;\nreturn [{ json: { ...meta, content, parsed_at: new Date().toISOString() } }];"
+      },
+      "id": "c6992969-f44c-4dc4-b3e0-a478a7a26633",
+      "name": "🔍 Parse AI Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3408,
+        992
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const contentData = $('🔍 Parse AI Output').first().json;\nconst imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(contentData.content.image_prompt)}?width=1024&height=1024&model=flux&nologo=true`;\n\nreturn [{ json: { ...contentData, image_url: imageUrl } }];"
+      },
+      "id": "1dfb2e8a-703d-4680-9b4a-0b578d66c78e",
+      "name": "🔗 Merge Image + Content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2560,
+        992
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.approverEmail }}",
+        "subject": "=✅ Content Ready: {{ $json.idea.substring(0, 60) }}",
+        "message": "=<html><body style=\"font-family:Arial,sans-serif;max-width:680px;margin:0 auto;padding:24px;background:#fafafa;color:#1a1a1a\">\n<div style=\"background:#111;color:#fff;padding:28px;border-radius:16px;margin-bottom:24px\">\n<h1 style=\"margin:0 0 8px;font-size:22px\">🚀 Content Package Ready</h1>\n<p style=\"margin:0;color:#999;font-size:12px\">{{ $json.runId }} · {{ $json.timestamp }}</p>\n</div>\n<div style=\"background:#fff;border:1px solid #e8e8e8;padding:16px;border-radius:10px;margin-bottom:16px\">\n<p style=\"margin:0 0 4px\"><b>💡 Idea:</b> {{ $json.idea }}</p>\n<p style=\"margin:0 0 4px\"><b>🎯 Audience:</b> {{ $json.audience }}</p>\n<p style=\"margin:0\"><b>🗣️ Voice:</b> {{ $json.voice }}</p>\n</div>\n<img src=\"{{ $json.image_url }}\" style=\"width:100%;border-radius:10px;margin-bottom:20px\" />\n<div style=\"background:#fff8e1;border-left:4px solid #f59e0b;padding:14px;border-radius:6px;margin-bottom:16px\"><b>🪝 Hook:</b><br>{{ $json.content.hook }}</div>\n<h3 style=\"border-bottom:2px solid #111;padding-bottom:6px\">🐦 Twitter/X Thread</h3>\n<div style=\"background:#fff;border:1px solid #eee;border-radius:8px;padding:14px;margin-bottom:16px;white-space:pre-wrap;font-size:14px\">{{ $json.content.twitter_thread.join('\\n\\n---\\n\\n') }}</div>\n<h3 style=\"border-bottom:2px solid #111;padding-bottom:6px\">💼 LinkedIn</h3>\n<div style=\"background:#fff;border:1px solid #eee;border-radius:8px;padding:14px;margin-bottom:16px;white-space:pre-wrap;font-size:14px\">{{ $json.content.linkedin_post }}</div>\n<h3 style=\"border-bottom:2px solid #111;padding-bottom:6px\">📸 Instagram</h3>\n<div style=\"background:#fff;border:1px solid #eee;border-radius:8px;padding:14px;margin-bottom:16px;font-size:14px\">{{ $json.content.instagram_caption }}</div>\n<h3 style=\"border-bottom:2px solid #111;padding-bottom:6px\">🎵 TikTok Script</h3>\n<div style=\"background:#fff;border:1px solid #eee;border-radius:8px;padding:14px;margin-bottom:16px;font-size:14px\">{{ $json.content.tiktok_script }}</div>\n<h3 style=\"border-bottom:2px solid #111;padding-bottom:6px\">🧵 Threads</h3>\n<div style=\"background:#fff;border:1px solid #eee;border-radius:8px;padding:14px;margin-bottom:16px;font-size:14px\">{{ $json.content.threads_post }}</div>\n<h3 style=\"border-bottom:2px solid #111;padding-bottom:6px\">📧 Email</h3>\n<div style=\"background:#fff;border:1px solid #eee;border-radius:8px;padding:14px;margin-bottom:16px;font-size:14px\"><b>Subject:</b> {{ $json.content.email_subject }}<br><br>{{ $json.content.email_body }}</div>\n<div style=\"background:#f0fdf4;border:1px solid #86efac;padding:14px;border-radius:8px;margin-bottom:20px\"><b>💬 CTA:</b> {{ $json.content.cta }}</div>\n<p style=\"color:#aaa;font-size:11px;text-align:center\">AI Content Engine · {{ $json.runId }}</p>\n</body></html>",
+        "options": {}
+      },
+      "id": "210a53a4-f90c-4f8c-a7a2-e8c9d45c80b3",
+      "name": "📧 Send Approval Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -2320,
+        864
+      ],
+      "webhookId": "87f73f89-7515-410f-ae8c-b2017347548c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "SeT37tQby6VS1Be8",
+          "name": "Gmail account"
+        }
+      },
+      "notes": "⚠️ CREDENTIAL SETUP:\nClick node → Credentials → Create New → Gmail OAuth2 → Sign in with Google\n\nFREE — no paid API needed."
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1s0bO-l9Mh7XqkfCSBEapKtZQYsjmjiEYe0OdwMciLWU/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1s0bO-l9Mh7XqkfCSBEapKtZQYsjmjiEYe0OdwMciLWU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Run ID": "={{ $json.runId }}",
+            "Timestamp": "={{ $json.timestamp }}",
+            "Idea": "={{ $json.idea }}",
+            "Hook": "={{ $json.content.hook }}",
+            "LinkedIn Post": "={{ $json.content.linkedin_post }}",
+            "Instagram Caption": "={{ $json.content.instagram_caption }}",
+            "TikTok Script": "={{ $json.content.tiktok_script }}",
+            "Email Subject": "={{ $json.content.email_subject }}",
+            "Image URL": "={{ $json.image_url }}",
+            "CTA": "={{ $json.content.cta }}",
+            "Status": "Pending Approval"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Run ID",
+              "displayName": "Run ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Idea",
+              "displayName": "Idea",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Hook",
+              "displayName": "Hook",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LinkedIn Post",
+              "displayName": "LinkedIn Post",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Instagram Caption",
+              "displayName": "Instagram Caption",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "TikTok Script",
+              "displayName": "TikTok Script",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email Subject",
+              "displayName": "Email Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Image URL",
+              "displayName": "Image URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CTA",
+              "displayName": "CTA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "87ad0489-cdd4-46f3-b851-0c0fd174590f",
+      "name": "📊 Log to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -2320,
+        1056
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "vTyhuoKiziAFx1uS",
+          "name": "Google Sheets account"
+        }
+      },
+      "notes": "⚠️ DO THIS:\n1. Replace YOUR_GOOGLE_SHEET_ID_HERE with ID from your sheet URL\n2. Create tab named: Content Log\n3. Credential: Google Sheets OAuth2 → Sign in with Google"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "📝 Form Trigger": {
+      "main": [
+        [
+          {
+            "node": "⚙️ Parse & Prepare Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⚙️ Parse & Prepare Input": {
+      "main": [
+        [
+          {
+            "node": "🤖 OpenRouter – Claude Haiku",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🤖 OpenRouter – Claude Haiku": {
+      "main": [
+        [
+          {
+            "node": "🔍 Parse AI Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🔍 Parse AI Output": {
+      "main": [
+        [
+          {
+            "node": "🔗 Merge Image + Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🔗 Merge Image + Content": {
+      "main": [
+        [
+          {
+            "node": "📧 Send Approval Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "📊 Log to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": -1
+  },
+  "versionId": "55c8b5e0-aa57-4fdf-a183-ae69dc2af9d8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0005ebccbb6528a55bb1bb362b83678c47d549564be7e778b4d414057c7ba74f"
+  },
+  "id": "CNvEaiTV8WilWuBg",
+  "tags": [
+    {
+      "name": "AI Agents",
+      "id": "am1f01PLarh2nfrI",
+      "updatedAt": "2026-03-07T10:04:43.375Z",
+      "createdAt": "2026-03-07T10:04:43.375Z"
+    },
+    {
+      "name": "Content Marketing",
+      "id": "0C0GV1TF4pDKOrUZ",
+      "updatedAt": "2026-03-07T10:04:43.332Z",
+      "createdAt": "2026-03-07T10:04:43.332Z"
+    },
+    {
+      "name": "OpenRouter + Replicate",
+      "id": "HOzv4vr6IB5SKAvG",
+      "updatedAt": "2026-03-07T10:56:05.570Z",
+      "createdAt": "2026-03-07T10:56:05.570Z"
+    }
+  ]
+}
